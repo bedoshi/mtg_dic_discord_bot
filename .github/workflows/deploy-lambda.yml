@@ -4,10 +4,15 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   id-token: write
   contents: read
+
+env:
+  LAMBDA_FUNC_BOT: mtg-dic_discord-bot
+  LAMBDA_FUNC_SQS_HANDLER: discord-bot-dictionary-handler
 
 jobs:
   deploy:
@@ -15,15 +20,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v5
         with:
           version: 9
 
@@ -40,7 +45,7 @@ jobs:
             -x ".github/*"
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ secrets.AWS_REGION }}
@@ -48,11 +53,11 @@ jobs:
       - name: Deploy to Lambda for bot
         run: |
           aws lambda update-function-code \
-            --function-name ${{ secrets.LAMBDA_FUNC_BOT }} \
+            --function-name ${{ env.LAMBDA_FUNC_BOT }} \
             --zip-file fileb://discord-bot.zip
 
       - name: Deploy to Lambda for SQS handler
         run: |
           aws lambda update-function-code \
-            --function-name ${{ secrets.LAMBDA_FUNC_SQS_HANDLER }} \
+            --function-name ${{ env.LAMBDA_FUNC_SQS_HANDLER }} \
             --zip-file fileb://discord-bot.zip

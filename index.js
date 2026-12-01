@@ -1,8 +1,17 @@
 const nacl = require('tweetnacl');
-const AWS = require('aws-sdk');
-const sqs = new AWS.SQS();
+const { SQSClient, SendMessageCommand, PurgeQueueCommand } = require('@aws-sdk/client-sqs');
+const sqs = new SQSClient({});
 
-exports.handler = async (event) => {
+exports.handler = function(event, context, callback) {
+    // callbackWaitsForEmptyEventLoop = true（デフォルト）により、
+    // callback()でDiscordへ即レスポンスした後もイベントループが空になるまで待機する。
+    // これによりSQS送信のPromiseが完了してからLambdaが凍結される。
+    _handler(event)
+        .then(response => callback(null, response))
+        .catch(err => callback(err));
+};
+
+async function _handler(event) {
     console.log('Event received:', JSON.stringify(event, null, 2));
 
     const signature = event.headers['x-signature-ed25519'] || event.headers['X-Signature-Ed25519'];
@@ -45,9 +54,7 @@ exports.handler = async (event) => {
                         }
                     })
                 };
-            case 'get-dictionary':
-                try {
-                    // SQSメッセージを送信して非同期処理を開始
+            case 'get-dictionary': {
                     const messageBody = {
                         applicationId: interaction.application_id,
                         token: interaction.token,
@@ -55,14 +62,19 @@ exports.handler = async (event) => {
                         timestamp: new Date().toISOString()
                     };
 
-                    await sqs.sendMessage({
+                    // awaitしない（fire-and-forget）
+                    // callbackWaitsForEmptyEventLoopにより、Lambdaはこのpromiseが
+                    // 完了するまで凍結しないため、SQS送信は確実に完了する
+                    sqs.send(new SendMessageCommand({
                         QueueUrl: process.env.DICTIONARY_QUEUE_URL,
                         MessageBody: JSON.stringify(messageBody)
-                    }).promise();
+                    })).then(() => {
+                        console.log('Dictionary processing queued for user:', user.id);
+                    }).catch((error) => {
+                        console.error('Failed to queue dictionary processing:', error);
+                    });
 
-                    console.log('Dictionary processing queued for user:', user.id);
-
-                    // 即座に処理開始の応答を返す
+                    // SQS完了を待たず即座にtype 5を返す
                     return {
                         statusCode: 200,
                         headers: { 'Content-Type': 'application/json' },
@@ -70,26 +82,14 @@ exports.handler = async (event) => {
                             type: 5 // DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE
                         })
                     };
-                } catch (error) {
-                    console.error('Error in get-dictionary command:', error);
-                    return {
-                        statusCode: 200,
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            type: 4,
-                            data: {
-                                content: 'An error occurred while processing the command'
-                            }
-                        })
-                    };
                 }
 
             case 'purge-queue':
                 try {
                     // SQSキューをパージ
-                    await sqs.purgeQueue({
+                    await sqs.send(new PurgeQueueCommand({
                         QueueUrl: process.env.DICTIONARY_QUEUE_URL
-                    }).promise();
+                    }));
 
                     console.log('SQS queue purged successfully');
 
