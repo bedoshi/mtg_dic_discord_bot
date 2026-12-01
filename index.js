@@ -137,7 +137,6 @@ exports.handler = async (event) => {
                     }
 
                     // ギルドコマンドを全て削除（空の配列をPUTする）
-                    const fetch = require('node-fetch');
                     const response = await fetch(
                         `https://discord.com/api/v10/applications/${applicationId}/guilds/${guildId}/commands`,
                         {
