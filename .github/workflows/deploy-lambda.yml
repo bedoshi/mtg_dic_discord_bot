@@ -33,7 +33,7 @@ jobs:
           version: 9
 
       - name: Install dependencies
-        run: pnpm install --prod
+        run: pnpm install --prod --frozen-lockfile
 
       - name: Create deployment package
         run: |

@@ -66,6 +66,8 @@ async function _handler(event) { ... }
 - Lambda関数名は `.github/workflows/deploy-lambda.yml` の `env` セクションにハードコード
 - 両Lambdaに同じ `discord-bot.zip` をデプロイ（ハンドラー設定はAWS側で別々に設定）
 - `workflow_dispatch` により手動実行も可能
+- 依存関係は `pnpm-lock.yaml` で固定し、CIでは `pnpm install --prod --frozen-lockfile` を使う（デプロイごとに依存バージョンが変わるのを防ぐため）
+  - `package.json` の依存を変更したら、ワークフローと同じ pnpm 9 でロックファイルを再生成してコミットすること（例: `npx pnpm@9 install`）。更新しないとCIのインストールが失敗する
 
 ## SQS / Discord タイムアウト
 
