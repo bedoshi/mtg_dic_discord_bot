@@ -129,7 +129,7 @@ aws lambda update-function-code \
 
 ## 技術仕様
 
-- **Runtime**: Node.js 22.x
+- **Runtime**: Node.js 26.x
 - **パッケージマネージャー**: pnpm
 - **Discord API**: Interactions API（webhook方式）
 - **認証**: Ed25519署名検証（tweetnacl）
